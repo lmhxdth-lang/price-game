@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Numbers & Prices Game</title>
+<style>
+:root{--bg:#fff8ec;--card:#fff;--ink:#2b2118;--mut:#7a6a58;--acc:#e8590c;--ok:#2f9e44;--bad:#e03131;--line:#f0dfc4;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1612;--card:#2a221b;--ink:#f6ead8;--mut:#b5a28a;--acc:#ff922b;--ok:#69db7c;--bad:#ff8787;--line:#403427}}
+:root[data-theme="dark"]{--bg:#1b1612;--card:#2a221b;--ink:#f6ead8;--mut:#b5a28a;--acc:#ff922b;--ok:#69db7c;--bad:#ff8787;--line:#403427}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:480px;padding:16px}
+h1{font-size:22px;margin:4px 0 12px;text-align:center}
+.bar{display:flex;justify-content:space-between;font-size:14px;color:var(--mut);margin-bottom:10px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:18px;text-align:center}
+.tag{display:inline-block;background:var(--acc);color:#fff;font-size:44px;font-weight:800;padding:10px 26px;border-radius:14px;margin:10px 0;letter-spacing:1px}
+.q{font-size:15px;color:var(--mut)}
+.opts{display:grid;gap:10px;margin-top:14px}
+button{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:14px;padding:13px;font-size:16px;cursor:pointer}
+button:active{transform:scale(.98)}
+button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+button.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+.primary{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}
+.menu{display:grid;gap:12px;margin-top:14px}
+.fb{min-height:24px;margin-top:12px;font-weight:600}
+.big{font-size:54px;font-weight:800;color:var(--acc)}
+.items{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}
+.items span{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:15px}
+</style>
+</head>
+<body>
+<main>
+<h1>🛒 Numbers &amp; Prices</h1>
+<div id="app"></div>
+</main>
+<script>
+const ones=["zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen"];
+const tens=["","","twenty","thirty","forty","fifty","sixty","seventy","eighty","ninety"];
+function w(n){if(n<20)return ones[n];if(n<100)return tens[Math.floor(n/10)]+(n%10?"-"+ones[n%10]:"");
+return ones[Math.floor(n/100)]+" hundred"+(n%100?" "+w(n%100):"");}
+function pw(c){const d=Math.floor(c/100),k=c%100;
+const a=d?w(d)+(d===1?" dollar":" dollars"):"";
+const b=k?w(k)+(k===1?" cent":" cents"):"";
+return a&&b?a+" and "+b:a||b;}
+const fmt=c=>"$"+(c/100).toFixed(2);
+const rnd=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
+const items=["🍎 Apple","🥛 Milk","🍞 Bread","🧀 Cheese","🍫 Chocolate","🧃 Juice","🥚 Eggs","🍌 Bananas"];
+const app=document.getElementById("app");
+let S={mode:null,i:0,score:0,streak:0,best:0,cur:null,done:false};
+const TOTAL=10;
+
+function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}}
+
+function menu(){
+S={...S,mode:null,i:0,score:0,streak:0};
+app.innerHTML=`<div class="card"><div class="q">เลือกโหมดเกม · Choose a mode</div>
+<div class="menu">
+<button class="primary" onclick="start('read')">🏷️ Read the Price<br><small>ดูป้ายราคา แล้วเลือกคำอ่านที่ถูก</small></button>
+<button class="primary" onclick="start('change')">💵 Cashier: Change<br><small>คิดเงินทอนให้ถูกต้อง</small></button>
+</div>
+<p class="q">ทำ ${TOTAL} ข้อ · ตอบถูกต่อเนื่องได้โบนัส 🔥<br>Best score: ${S.best}</p></div>`;}
+
+function start(m){S.mode=m;S.i=0;S.score=0;S.streak=0;next();}
+
+function makeRead(){
+const c=rnd(1,99)*100+(Math.random()<.6?rnd(1,99):0);
+const set=new Set([c]);
+const d=Math.floor(c/100),k=c%100;
+const swap=n=>n<10?n:(n%10)*10+Math.floor(n/10);
+const cand=[swap(d)*100+k,d*100+swap(k),(d+rnd(1,10))*100+k,d*100+((k+rnd(1,9))%100),(d>10?d-10:d+10)*100+k];
+for(const x of shuffle(cand)){if(set.size<4&&x>0&&x%100===x%100&&!set.has(x)&&pw(x)!==pw(c))set.add(x);}
+while(set.size<4)set.add(rnd(1,99)*100+rnd(0,99));
+return{ans:c,text:fmt(c),opts:shuffle([...set]).map(x=>({v:x,label:pw(x)}))};}
+
+function makeChange(){
+const n=rnd(2,3),list=shuffle(items).slice(0,n).map(x=>({name:x,p:rnd(50,899)}));
+const total=list.reduce((a,b)=>a+b.p,0);
+const pay=Math.ceil((total+1)/500)*500+(Math.random()<.4?500:0);
+const ans=pay-total;const set=new Set([ans]);
+for(const x of [ans+100,ans-100,ans+10,ans-10,ans+50,ans-50])if(x>0&&set.size<4)set.add(x);
+while(set.size<4)set.add(ans+rnd(1,30)*10);
+return{ans,list,total,pay,opts:shuffle([...set]).map(x=>({v:x,label:fmt(x)}))};}
+
+function next(){
+if(S.i>=TOTAL)return end();
+S.i++;S.done=false;S.cur=S.mode==="read"?makeRead():makeChange();render();
+if(S.mode==="read")speak(pw(S.cur.ans)); }
+
+function render(){
+const q=S.cur;
+const head=`<div class="bar"><span>ข้อ ${S.i}/${TOTAL}</span><span>⭐ ${S.score}</span><span>🔥 ${S.streak}</span></div>`;
+let body;
+if(S.mode==="read"){
+body=`<div class="q">What is the price?</div><div class="tag">${q.text}</div>
+<div><button onclick="speak(pw(S.cur.ans))">🔊 ฟังอีกครั้ง</button></div>
+<div class="q" style="margin-top:8px">เลือกคำอ่านที่ถูกต้อง</div>`;
+}else{
+body=`<div class="q">ลูกค้าซื้อของ แล้วจ่ายเงิน ${fmt(q.pay)}</div>
+<div class="items">${q.list.map(x=>`<span>${x.name} ${fmt(x.p)}</span>`).join("")}</div>
+<div class="q">Total: <b>${fmt(q.total)}</b> · Paid: <b>${fmt(q.pay)}</b></div>
+<div class="big">Change = ?</div>`;}
+app.innerHTML=head+`<div class="card">${body}<div class="opts">${q.opts.map((o,j)=>`<button data-j="${j}" onclick="pick(${j})">${o.label}</button>`).join("")}</div><div class="fb" id="fb"></div></div>`;}
+
+function pick(j){
+if(S.done)return;S.done=true;
+const q=S.cur,o=q.opts[j],right=o.v===q.ans;
+const btns=[...document.querySelectorAll(".opts button")];
+btns[j].classList.add(right?"ok":"bad");
+if(!right)btns[q.opts.findIndex(x=>x.v===q.ans)].classList.add("ok");
+const fb=document.getElementById("fb");
+if(right){S.streak++;const bonus=S.streak>=3?2:1;S.score+=bonus;fb.textContent="✅ ถูกต้อง! +"+bonus;fb.style.color="var(--ok)";}
+else{S.streak=0;fb.textContent="❌ คำตอบที่ถูก: "+(S.mode==="read"?pw(q.ans):fmt(q.ans));fb.style.color="var(--bad)";}
+fb.insertAdjacentHTML("afterend",`<button class="primary" style="margin-top:12px;width:100%" onclick="next()">${S.i>=TOTAL?"ดูผลคะแนน":"ข้อต่อไป →"}</button>`);
+}
+
+function end(){
+if(S.score>S.best)S.best=S.score;
+const msg=S.score>=14?"เก่งมาก! 🏆":S.score>=8?"ทำได้ดี! 👍":"ลองอีกครั้งนะ 💪";
+app.innerHTML=`<div class="card"><div class="q">จบเกม · Game over</div><div class="big">${S.score}</div><p>${msg}<br><span class="q">Best: ${S.best}</span></p>
+<div class="menu"><button class="primary" onclick="start('${S.mode}')">เล่นโหมดนี้อีกครั้ง</button><button onclick="menu()">กลับเมนู</button></div></div>`;}
+
+menu();
+</script>
+</body>
+</html>
